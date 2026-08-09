@@ -1,0 +1,7 @@
+<Project>
+
+  <PropertyGroup>
+    <TestingVersion Condition="'$(TestingVersion)' == ''">0.1.0</TestingVersion>
+  </PropertyGroup>
+
+</Project>

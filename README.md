@@ -14,8 +14,10 @@ This repository owns product-independent .NET foundations shared by MackySoft pr
 | `json-schema-generation` | [`MackySoft.JsonSchema.Generation`](src/MackySoft.JsonSchema.Generation/README.md) | `0.3.1` | Deterministic JSON contract modeling, JSON Schema generation, and type-metadata projection. |
 | `text-vocabularies` | [`MackySoft.Text.Vocabularies`](src/MackySoft.Text.Vocabularies/README.md) | `0.1.0` | Finite typed vocabularies with exact canonical text mappings. |
 | `text-vocabularies` | [`MackySoft.Text.Vocabularies.Json`](src/MackySoft.Text.Vocabularies.Json/README.md) | `0.1.0` | `System.Text.Json` string value and property-name adapters. |
+| `testing` | [`MackySoft.Testing.IO`](src/MackySoft.Testing.IO/README.md) | `0.1.0` | Portable temporary-directory lifetimes and relative-path helpers. |
+| `testing` | [`MackySoft.Testing.Xunit`](src/MackySoft.Testing.Xunit/README.md) | `0.1.0` | xUnit assertions for filesystem and JSON test contracts. |
 
-The packages in the `filesystem` and `text-vocabularies` families are released together at the same version. The `json-canonicalization` and `json-schema-generation` families are versioned and released independently.
+Packages within a multi-package family are released together at the same version. Package families have independent versions and release lifecycles.
 
 ## Filesystem boundary
 
@@ -46,6 +48,12 @@ The core package validates one-to-one mappings between a finite set of typed val
 The JSON adapter delegates discovery and validation to the core package. It reads and writes vocabulary values as JSON strings and property names, checks JSON token kinds, and reports JSON data failures as `JsonException`.
 
 The packages do not trim, ignore case, resolve aliases, normalize Unicode, describe values, generate JSON Schema, implement general text codecs, or canonicalize JSON documents.
+
+## Testing packages
+
+`MackySoft.Testing.IO` provides temporary-directory lifetimes, portable relative-path resolution, and deterministic cleanup behavior. It has no test-framework dependency.
+
+`MackySoft.Testing.Xunit` adds filesystem assertions, focused JSON value and structure assertions, and exact golden JSON comparisons with xUnit diagnostics. Its in-memory JSON structure model does not implement the JSON Schema specification.
 
 ## Development
 

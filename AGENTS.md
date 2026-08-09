@@ -43,6 +43,14 @@
 - Keep uCLI and dotmet concepts, schema placement, manifests, CLI behavior, operation execution semantics, and unrestricted post-processing outside this family.
 - The package forms the independently versioned `json-schema-generation` family. Its initial version is `0.1.0`.
 
+## Testing
+
+- `MackySoft.Testing.IO` owns portable test-directory lifetimes, lexical relative-path validation, and cleanup behavior.
+- `MackySoft.Testing.Xunit` owns xUnit diagnostics for filesystem and JSON test contracts.
+- The two packages form the `testing` release family and must use the same version.
+- Do not reimplement capabilities adequately provided by .NET, xUnit, or official Microsoft test packages. Prefer those APIs, including `FakeTimeProvider` from `Microsoft.Extensions.TimeProvider.Testing`, over repository-owned time or task utilities.
+- Do not move product-specific environment, process, schema, normalization, or golden-file discovery policies into this repository.
+
 ## Test responsibility
 
 - Automated tests verify observable package behavior and public API contracts.
@@ -73,6 +81,16 @@ bash scripts/verify-package-family.sh \
   --family text-vocabularies \
   --version 0.1.0 \
   --package-dir artifacts/packages/text-vocabularies
+
+bash scripts/pack-package-family.sh \
+  --family testing \
+  --version 0.1.0 \
+  --output artifacts/packages/testing
+
+bash scripts/verify-package-family.sh \
+  --family testing \
+  --version 0.1.0 \
+  --package-dir artifacts/packages/testing
 
 bash scripts/pack-package-family.sh \
   --family json-canonicalization \

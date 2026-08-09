@@ -104,7 +104,6 @@ for package_id in "${package_family_ids[@]}"; do
   package_path="${package_dir}/${package_id}.${package_family_version}.nupkg"
   nuspec_entry="${package_id}.nuspec"
   package_entries="$(unzip -Z1 "${package_path}")"
-
   required_entries=(
     "${nuspec_entry}"
     README.md
@@ -118,6 +117,12 @@ for package_id in "${package_family_ids[@]}"; do
       )
       ;;
     MackySoft.FileSystem.Physical)
+      required_entries+=(
+        "lib/net8.0/${package_id}.dll"
+        "lib/net8.0/${package_id}.xml"
+      )
+      ;;
+    MackySoft.Testing.IO|MackySoft.Testing.Xunit)
       required_entries+=(
         "lib/net8.0/${package_id}.dll"
         "lib/net8.0/${package_id}.xml"
@@ -138,7 +143,6 @@ for package_id in "${package_family_ids[@]}"; do
   if [[ "${package_id}" == "MackySoft.JsonSchema.Generation" ]]; then
     required_entries+=("lib/netstandard2.1/${package_id}.xml")
   fi
-
   for required_entry in "${required_entries[@]}"; do
     if ! grep -Fx "${required_entry}" <<< "${package_entries}" >/dev/null; then
       echo "ERROR: ${package_id} is missing ${required_entry}." >&2
@@ -270,6 +274,27 @@ for package_id in "${package_family_ids[@]}"; do
         exit 1
       fi
       ;;
+    MackySoft.Testing.IO)
+      if [[ -n "${dependency_ids}" ]]; then
+        echo "ERROR: Testing IO package must not declare package dependencies." >&2
+        printf '%s\n' "${dependency_ids}" >&2
+        exit 1
+      fi
+      ;;
+    MackySoft.Testing.Xunit)
+      expected_dependencies=$'MackySoft.Testing.IO\nxunit.assert'
+      if [[ "${dependency_ids}" != "${expected_dependencies}" ]]; then
+        echo "ERROR: Testing xUnit dependency set is incorrect." >&2
+        printf '%s\n' "${dependency_ids}" >&2
+        exit 1
+      fi
+
+      io_dependency_version="$(read_dependency_version "${nuspec_path}" "MackySoft.Testing.IO")"
+      if [[ "${io_dependency_version}" != "${package_family_version}" ]]; then
+        echo "ERROR: Testing xUnit must depend on MackySoft.Testing.IO ${package_family_version}." >&2
+        exit 1
+      fi
+      ;;
   esac
 done
 
@@ -312,6 +337,7 @@ nuget_config="${temp_dir}/NuGet.config"
   printf '%s\n' '      <package pattern="NETStandard.Library" />'
   printf '%s\n' '      <package pattern="System.*" />'
   printf '%s\n' '      <package pattern="runtime.*" />'
+  printf '%s\n' '      <package pattern="xunit.*" />'
   printf '%s\n' '    </packageSource>'
   printf '%s\n' '  </packageSourceMapping>'
   printf '%s\n' '</configuration>'
@@ -321,6 +347,7 @@ verify_restored_package_provenance() {
   local package_id
   local package_directory_name
   local package_metadata
+  local restored_source
 
   for package_id in "${package_family_ids[@]}"; do
     package_directory_name="$(
@@ -332,8 +359,24 @@ verify_restored_package_provenance() {
         "${package_directory_name}" \
         "${package_family_version}"
     )"
-    if [[ ! -f "${package_metadata}" ]] \
-      || ! grep -F "\"source\": \"${package_dir}\"" "${package_metadata}" >/dev/null; then
+    if [[ ! -f "${package_metadata}" ]]; then
+      echo "ERROR: External consumer did not restore ${package_id} ${package_family_version}." >&2
+      exit 1
+    fi
+
+    restored_source="$(
+      perl -MJSON::PP -0777 -e '
+        my $metadata = decode_json(<>);
+        print $metadata->{source} // q{};
+      ' "${package_metadata}"
+    )"
+    if [[ ! -d "${restored_source}" ]]; then
+      echo "ERROR: External consumer restored ${package_id} from a non-local source: ${restored_source}" >&2
+      exit 1
+    fi
+
+    restored_source="$(cd "${restored_source}" && pwd)"
+    if [[ "${restored_source}" != "${package_dir}" ]]; then
       echo "ERROR: External consumer did not restore ${package_id} from the generated package directory." >&2
       exit 1
     fi
@@ -727,6 +770,41 @@ enum ConsumerState
     [VocabularyText("ready")]
     Ready,
 }
+CS
+    dotnet restore "${consumer_project_path}" \
+      --no-cache \
+      --force-evaluate \
+      --configfile "${nuget_config}"
+    verify_restored_package_provenance
+    dotnet run \
+      --project "${consumer_project_path}" \
+      --configuration Release \
+      --no-restore
+    ;;
+  testing)
+    dotnet new console --framework net10.0 --output "${consumer_dir}" --no-restore >/dev/null
+    consumer_project_path="${consumer_dir}/consumer.csproj"
+    PACKAGE_VERSION="${package_family_version}" perl -0pi -e '
+      my $version = $ENV{"PACKAGE_VERSION"};
+      s{</Project>}{  <ItemGroup>\n    <PackageReference Include="MackySoft.Testing.Xunit" Version="[$version]" />\n  </ItemGroup>\n</Project>};
+    ' "${consumer_project_path}"
+
+    cat > "${consumer_dir}/Program.cs" <<'CS'
+using System.Text.Json;
+using MackySoft.Testing.IO;
+using MackySoft.Testing.Xunit.IO;
+using MackySoft.Testing.Xunit.Json;
+
+using TestDirectoryScope scope = TestDirectories.CreateTempScope("package-consumer", "testing");
+string filePath = scope.WriteFile("result.json", "{\"status\":\"pass\"}");
+
+FileSystemAssert.ForFile(filePath)
+    .Exists()
+    .HasExtension("json");
+
+using JsonDocument document = JsonDocument.Parse(File.ReadAllText(filePath));
+JsonAssert.For(document.RootElement)
+    .HasString("status", "pass");
 CS
     dotnet restore "${consumer_project_path}" \
       --no-cache \

@@ -12,6 +12,7 @@ on:
           - json-canonicalization
           - json-schema-generation
           - text-vocabularies
+          - testing
       version:
         description: Package family version
         required: true

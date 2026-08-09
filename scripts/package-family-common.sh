@@ -68,6 +68,23 @@ resolve_package_family() {
         "src/MackySoft.Text.Vocabularies.Json/MackySoft.Text.Vocabularies.Json.csproj"
       )
       ;;
+    testing)
+      package_family_name="testing"
+      package_family_version="$(
+        sed -nE 's#.*<TestingVersion[^>]*>([^<]+)</TestingVersion>.*#\1#p' \
+          "${repository_root}/eng/package-families/testing.props" |
+          head -n 1
+      )"
+      package_family_version_property="TestingVersion"
+      package_family_ids=(
+        "MackySoft.Testing.IO"
+        "MackySoft.Testing.Xunit"
+      )
+      package_family_projects=(
+        "src/MackySoft.Testing.IO/MackySoft.Testing.IO.csproj"
+        "src/MackySoft.Testing.Xunit/MackySoft.Testing.Xunit.csproj"
+      )
+      ;;
     *)
       echo "ERROR: Unsupported package family: ${requested_family}" >&2
       return 1
