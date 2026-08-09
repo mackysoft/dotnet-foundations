@@ -104,8 +104,16 @@ for package_id in "${package_family_ids[@]}"; do
   package_path="${package_dir}/${package_id}.${package_family_version}.nupkg"
   nuspec_entry="${package_id}.nuspec"
   package_entries="$(unzip -Z1 "${package_path}")"
+  required_entries=(
+    "${nuspec_entry}"
+    README.md
+    LICENSE
+  )
+  for library_extension in "${package_family_library_extensions[@]}"; do
+    required_entries+=("lib/${package_family_target_framework}/${package_id}.${library_extension}")
+  done
 
-  for required_entry in "${nuspec_entry}" README.md LICENSE "lib/netstandard2.1/${package_id}.dll"; do
+  for required_entry in "${required_entries[@]}"; do
     if ! grep -Fx "${required_entry}" <<< "${package_entries}" >/dev/null; then
       echo "ERROR: ${package_id} is missing ${required_entry}." >&2
       exit 1
@@ -151,6 +159,27 @@ for package_id in "${package_family_ids[@]}"; do
         exit 1
       fi
       ;;
+    MackySoft.Testing.IO)
+      if [[ -n "${dependency_ids}" ]]; then
+        echo "ERROR: Testing IO package must not declare package dependencies." >&2
+        printf '%s\n' "${dependency_ids}" >&2
+        exit 1
+      fi
+      ;;
+    MackySoft.Testing.Xunit)
+      expected_dependencies=$'MackySoft.Testing.IO\nxunit.assert'
+      if [[ "${dependency_ids}" != "${expected_dependencies}" ]]; then
+        echo "ERROR: Testing xUnit dependency set is incorrect." >&2
+        printf '%s\n' "${dependency_ids}" >&2
+        exit 1
+      fi
+
+      io_dependency_version="$(read_dependency_version "${nuspec_path}" "MackySoft.Testing.IO")"
+      if [[ "${io_dependency_version}" != "${package_family_version}" ]]; then
+        echo "ERROR: Testing xUnit must depend on MackySoft.Testing.IO ${package_family_version}." >&2
+        exit 1
+      fi
+      ;;
   esac
 done
 
@@ -160,12 +189,25 @@ export NUGET_PACKAGES="${temp_dir}/nuget-packages"
 mkdir -p "${DOTNET_CLI_HOME}" "${NUGET_PACKAGES}"
 
 dotnet new console --framework net10.0 --output "${consumer_dir}" --no-restore >/dev/null
-PACKAGE_VERSION="${package_family_version}" perl -0pi -e '
+consumer_package_id=""
+case "${package_family_name}" in
+  text-vocabularies)
+    consumer_package_id="MackySoft.Text.Vocabularies.Json"
+    ;;
+  testing)
+    consumer_package_id="MackySoft.Testing.Xunit"
+    ;;
+esac
+
+PACKAGE_ID="${consumer_package_id}" PACKAGE_VERSION="${package_family_version}" perl -0pi -e '
+  my $package_id = $ENV{"PACKAGE_ID"};
   my $version = $ENV{"PACKAGE_VERSION"};
-  s{</Project>}{  <ItemGroup>\n    <PackageReference Include="MackySoft.Text.Vocabularies.Json" Version="$version" />\n  </ItemGroup>\n</Project>};
+  s{</Project>}{  <ItemGroup>\n    <PackageReference Include="$package_id" Version="$version" />\n  </ItemGroup>\n</Project>};
 ' "${consumer_dir}/consumer.csproj"
 
-cat > "${consumer_dir}/Program.cs" <<'CS'
+case "${package_family_name}" in
+  text-vocabularies)
+    cat > "${consumer_dir}/Program.cs" <<'CS'
 using System.Text.Json;
 using MackySoft.Text.Vocabularies;
 using MackySoft.Text.Vocabularies.Json;
@@ -190,10 +232,59 @@ enum ConsumerState
     Ready,
 }
 CS
+    ;;
+  testing)
+    cat > "${consumer_dir}/Program.cs" <<'CS'
+using System.Text.Json;
+using MackySoft.Testing.IO;
+using MackySoft.Testing.Xunit.IO;
+using MackySoft.Testing.Xunit.Json;
+
+using TestDirectoryScope scope = TestDirectories.CreateTempScope("package-consumer", "testing");
+string filePath = scope.WriteFile("result.json", "{\"status\":\"pass\"}");
+
+FileSystemAssert.ForFile(filePath)
+    .Exists()
+    .HasExtension("json");
+
+using JsonDocument document = JsonDocument.Parse(File.ReadAllText(filePath));
+JsonAssert.For(document.RootElement)
+    .HasString("status", "pass");
+CS
+    ;;
+esac
 
 dotnet restore "${consumer_dir}/consumer.csproj" \
   --source "${package_dir}" \
   --source https://api.nuget.org/v3/index.json
+
+for package_id in "${package_family_ids[@]}"; do
+  normalized_package_id="$(tr '[:upper:]' '[:lower:]' <<< "${package_id}")"
+  normalized_package_version="$(tr '[:upper:]' '[:lower:]' <<< "${package_family_version}")"
+  package_metadata_path="${NUGET_PACKAGES}/${normalized_package_id}/${normalized_package_version}/.nupkg.metadata"
+  if [[ ! -f "${package_metadata_path}" ]]; then
+    echo "ERROR: Consumer did not restore ${package_id} ${package_family_version}." >&2
+    exit 1
+  fi
+
+  restored_source="$(
+    perl -MJSON::PP -0777 -e '
+      my $metadata = decode_json(<>);
+      print $metadata->{source} // q{};
+    ' "${package_metadata_path}"
+  )"
+  if [[ ! -d "${restored_source}" ]]; then
+    echo "ERROR: Consumer restored ${package_id} from a non-local source: ${restored_source}" >&2
+    exit 1
+  fi
+
+  restored_source="$(cd "${restored_source}" && pwd)"
+  if [[ "${restored_source}" != "${package_dir}" ]]; then
+    echo "ERROR: Consumer restored ${package_id} from ${restored_source}, not ${package_dir}." >&2
+    exit 1
+  fi
+done
+
 dotnet run \
   --project "${consumer_dir}/consumer.csproj" \
   --configuration Release \

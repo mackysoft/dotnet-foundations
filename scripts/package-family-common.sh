@@ -12,6 +12,10 @@ resolve_package_family() {
           head -n 1
       )"
       package_family_version_property="TextVocabulariesVersion"
+      package_family_target_framework="netstandard2.1"
+      package_family_library_extensions=(
+        "dll"
+      )
       package_family_ids=(
         "MackySoft.Text.Vocabularies"
         "MackySoft.Text.Vocabularies.Json"
@@ -19,6 +23,28 @@ resolve_package_family() {
       package_family_projects=(
         "src/MackySoft.Text.Vocabularies/MackySoft.Text.Vocabularies.csproj"
         "src/MackySoft.Text.Vocabularies.Json/MackySoft.Text.Vocabularies.Json.csproj"
+      )
+      ;;
+    testing)
+      package_family_name="testing"
+      package_family_version="$(
+        sed -nE 's#.*<TestingVersion[^>]*>([^<]+)</TestingVersion>.*#\1#p' \
+          "${repository_root}/eng/package-families/testing.props" |
+          head -n 1
+      )"
+      package_family_version_property="TestingVersion"
+      package_family_target_framework="net8.0"
+      package_family_library_extensions=(
+        "dll"
+        "xml"
+      )
+      package_family_ids=(
+        "MackySoft.Testing.IO"
+        "MackySoft.Testing.Xunit"
+      )
+      package_family_projects=(
+        "src/MackySoft.Testing.IO/MackySoft.Testing.IO.csproj"
+        "src/MackySoft.Testing.Xunit/MackySoft.Testing.Xunit.csproj"
       )
       ;;
     *)
