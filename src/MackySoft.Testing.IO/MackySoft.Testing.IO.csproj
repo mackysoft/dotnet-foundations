@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="../../eng/package-families/testing.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>MackySoft.Testing.IO</AssemblyName>
+    <RootNamespace>MackySoft.Testing.IO</RootNamespace>
+    <LangVersion>13.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <PackageId>MackySoft.Testing.IO</PackageId>
+    <Version>$(TestingVersion)</Version>
+    <PackageVersion>$(TestingVersion)</PackageVersion>
+    <Description>Portable temporary-directory lifetimes and path helpers for deterministic .NET tests.</Description>
+    <PackageTags>testing;filesystem;temporary-directory</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MackySoft.Testing.Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="" Link="LICENSE" />
+    <None Update="README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>

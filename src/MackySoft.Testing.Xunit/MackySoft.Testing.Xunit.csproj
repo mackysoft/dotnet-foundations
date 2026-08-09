@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="../../eng/package-families/testing.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>MackySoft.Testing.Xunit</AssemblyName>
+    <RootNamespace>MackySoft.Testing.Xunit</RootNamespace>
+    <LangVersion>13.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <PackageId>MackySoft.Testing.Xunit</PackageId>
+    <Version>$(TestingVersion)</Version>
+    <PackageVersion>$(TestingVersion)</PackageVersion>
+    <Description>xUnit assertions for filesystem and JSON test contracts.</Description>
+    <PackageTags>testing;xunit;filesystem;json;assertions</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.assert" Version="2.9.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MackySoft.Testing.IO/MackySoft.Testing.IO.csproj">
+      <Version>$(TestingVersion)</Version>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="" Link="LICENSE" />
+    <None Update="README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>
